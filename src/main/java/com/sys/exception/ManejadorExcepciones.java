@@ -1,5 +1,6 @@
 package com.sys.exception;
 
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -39,6 +40,19 @@ public class ManejadorExcepciones {
 		else if (causa.contains("ux_campos_nombre")) mensaje = "Ya existe un campo con ese nombre en el módulo";
 		else mensaje = "El dato ya existe o no cumple una restricción de la base de datos";
 		return respuesta(HttpStatus.CONFLICT, mensaje);
+	}
+
+	// La imagen excede spring.servlet.multipart.max-file-size (se rechaza antes de llegar al controlador)
+	@SuppressWarnings("deprecation")
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<Map<String, String>> archivoGrande(MaxUploadSizeExceededException e) {
+		return respuesta(HttpStatus.PAYLOAD_TOO_LARGE, "La imagen supera el tamaño máximo de 5 MB");
+	}
+
+	// Cloudinary no respondió o rechazó la subida
+	@ExceptionHandler(ServicioExternoException.class)
+	public ResponseEntity<Map<String, String>> servicioExterno(ServicioExternoException e) {
+		return respuesta(HttpStatus.BAD_GATEWAY, e.getMessage());
 	}
 
 	private ResponseEntity<Map<String, String>> respuesta(HttpStatus estado, String mensaje) {

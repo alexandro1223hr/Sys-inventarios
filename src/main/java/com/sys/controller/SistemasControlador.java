@@ -1,5 +1,7 @@
 package com.sys.controller;
 
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,5 +65,24 @@ public class SistemasControlador {
 	public ResponseEntity<Void> eliminar(@AuthenticationPrincipal UsuarioAutenticado u, @PathVariable int idsistema) {
 		si.eliminar(idsistema, u.usuario());
 		return ResponseEntity.noContent().build();
+	}
+
+	// Sube y guarda el logo en un solo paso (multipart, campo "logo"). Reemplaza el anterior, que se borra de Cloudinary
+	@PutMapping(value = "/{idsistema}/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@PreAuthorize("hasRole('DUENO')")
+	public SistemaDto subirLogo(@AuthenticationPrincipal UsuarioAutenticado u, @PathVariable int idsistema,
+			@RequestParam("logo") MultipartFile logo) {
+		return conSistema(si.cambiarLogo(idsistema, u.usuario(), logo));
+	}
+
+	@DeleteMapping("/{idsistema}/logo")
+	@PreAuthorize("hasRole('DUENO')")
+	public SistemaDto quitarLogo(@AuthenticationPrincipal UsuarioAutenticado u, @PathVariable int idsistema) {
+		return conSistema(si.quitarLogo(idsistema, u.usuario()));
+	}
+
+	private SistemaDto conSistema(Sistemas s) {
+		if (s == null) throw new NoEncontradoException("El sistema no existe");
+		return SistemaDto.de(s);
 	}
 }

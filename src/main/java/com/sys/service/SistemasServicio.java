@@ -1,5 +1,8 @@
 package com.sys.service;
 
+import org.springframework.web.multipart.MultipartFile;
+import com.sys.exception.NoEncontradoException;
+import com.sys.interfaces.ImagenesInterfaz;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +20,7 @@ public class SistemasServicio implements SistemasInterfaz {
 
 	@Autowired SistemasRepositorio sr;
 	@Autowired ProcedimientosRepositorio proc;
+	@Autowired ImagenesInterfaz imagenes;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -44,7 +48,7 @@ public class SistemasServicio implements SistemasInterfaz {
 				Reglas.texto(s.getNombrenegocio(), "El nombre del negocio", 255),
 				Reglas.texto(s.getColorprincipal(), "El color principal", 50),
 				Reglas.texto(s.getColorsecundario(), "El color secundario", 50),
-				Reglas.opcional(s.getLogourl(), "El logo", 255));
+				null); // el logo se sube después con cambiarLogo
 	}
 
 	@Override
@@ -55,14 +59,40 @@ public class SistemasServicio implements SistemasInterfaz {
 		s.setNombrenegocio(Reglas.texto(cambios.getNombrenegocio(), "El nombre del negocio", 255));
 		s.setColorprincipal(Reglas.texto(cambios.getColorprincipal(), "El color principal", 50));
 		s.setColorsecundario(Reglas.texto(cambios.getColorsecundario(), "El color secundario", 50));
-		s.setLogourl(Reglas.opcional(cambios.getLogourl(), "El logo", 255)); // null quita el logo
+		// el logo no se toca aquí: solo cambia con cambiarLogo / quitarLogo
 		sr.save(s);
 	}
 
+	// Sin @Transactional: las imágenes se borran DESPUÉS de que el borrado lógico ya se confirmó
 	@Override
-	@Transactional
 	public void eliminar(int idsistema, int idusuario) {
+		Reglas.existe(sr.buscar(idsistema, idusuario).orElse(null), "El sistema");
+		sr.deleteById(idsistema);          // borrado lógico (@SQLDelete)
+		imagenes.eliminarTodo(idsistema);  // logo e imágenes de todos sus productos
+	}
+
+	// Sin @Transactional a propósito (ver ProductosServicio.cambiarImagen)
+	@Override
+	public Sistemas cambiarLogo(int idsistema, int idusuario, MultipartFile logo) {
 		Sistemas s = Reglas.existe(sr.buscar(idsistema, idusuario).orElse(null), "El sistema");
-		sr.delete(s); // borrado lógico (@SQLDelete)
+		String anterior = s.getLogourl();
+
+		String nueva = imagenes.subir(idsistema, "logo", logo);
+		try {
+			if (sr.actualizarLogo(idsistema, idusuario, nueva) == 0) throw new NoEncontradoException("El sistema no existe");
+		} catch (RuntimeException e) {
+			imagenes.eliminar(idsistema, nueva);
+			throw e;
+		}
+		imagenes.eliminar(idsistema, anterior);
+		return sr.buscar(idsistema, idusuario).orElse(null);
+	}
+
+	@Override
+	public Sistemas quitarLogo(int idsistema, int idusuario) {
+		Sistemas s = Reglas.existe(sr.buscar(idsistema, idusuario).orElse(null), "El sistema");
+		sr.actualizarLogo(idsistema, idusuario, null);
+		imagenes.eliminar(idsistema, s.getLogourl());
+		return sr.buscar(idsistema, idusuario).orElse(null);
 	}
 }

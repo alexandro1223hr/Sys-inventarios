@@ -1,5 +1,6 @@
 package com.sys.interfaces;
 
+import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 import com.sys.model.Sistemas;
@@ -12,4 +13,8 @@ public interface SistemasInterfaz {
 	int crear(int idusuario, Sistemas s);                           // usa pa_crear_sistema (crea módulos y campos predefinidos); devuelve idsistema
 	void editar(int idsistema, int idusuario, Sistemas cambios);    // nombre, colores y logo
 	void eliminar(int idsistema, int idusuario);                    // borrado lógico
+
+	// Sube el logo, guarda su URL y borra el anterior de Cloudinary. Todo en un solo paso
+	Sistemas cambiarLogo(int idsistema, int idusuario, MultipartFile logo);
+	Sistemas quitarLogo(int idsistema, int idusuario);              // borra el logo y deja la URL en null
 }

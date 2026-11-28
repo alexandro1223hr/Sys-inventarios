@@ -12,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
+import com.sys.cloudinary.CloudinaryUrl;
 import com.sys.model.Campos;
 import com.sys.model.Detalleventas;
 import com.sys.model.Modulos;
@@ -56,6 +57,7 @@ public final class Dtos {
 			Integer idsistema, List<PermisoDto> permisos) {}
 
 	// ---------- Sistemas ----------
+	// logourl solo se devuelve: se cambia con PUT /sistemas/{id}/logo (lo que llegue aquí se ignora)
 	public record SistemaDto(Integer idsistema, String nombrenegocio, String colorprincipal,
 			String colorsecundario, String logourl) {
 		public static SistemaDto de(Sistemas s) {
@@ -154,16 +156,17 @@ public final class Dtos {
 
 	// ---------- Productos ----------
 	public record ProductoDto(Integer idproducto, String nombreproducto, BigDecimal precio, Integer stock,
-			Integer stockminimo, LocalDate fechavencimiento, String lote, String codigoqr, String imagenurl) {
+			Integer stockminimo, LocalDate fechavencimiento, String lote, String codigoqr, String imagenurl, String miniatura) {
 		public static ProductoDto de(Productos p) {
 			return new ProductoDto(p.getIdproducto(), p.getNombreproducto(), p.getPrecio(), p.getStock(),
-					p.getStockminimo(), p.getFechavencimiento(), p.getLote(), p.getCodigoqr(), p.getImagenurl());
+					p.getStockminimo(), p.getFechavencimiento(), p.getLote(), p.getCodigoqr(), p.getImagenurl(),
+					CloudinaryUrl.variante(p.getImagenurl(), "c_limit,w_400,f_auto,q_auto"));
 		}
 	}
 
 	// stockinicial solo se usa al crear: registra la Entrada inicial
 	public record ProductoRequest(String nombreproducto, BigDecimal precio, Integer stockminimo,
-			LocalDate fechavencimiento, String lote, String codigoqr, String imagenurl, Integer stockinicial) {
+			LocalDate fechavencimiento, String lote, String codigoqr, Integer stockinicial) {
 		public Productos aEntidad() {
 			Productos p = new Productos();
 			p.setNombreproducto(nombreproducto);
@@ -172,7 +175,6 @@ public final class Dtos {
 			p.setFechavencimiento(fechavencimiento);
 			p.setLote(lote);
 			p.setCodigoqr(codigoqr);
-			p.setImagenurl(imagenurl);
 			return p;
 		}
 	}
