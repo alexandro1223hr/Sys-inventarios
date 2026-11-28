@@ -1,5 +1,8 @@
 package com.sys.service;
 
+import org.springframework.web.multipart.MultipartFile;
+import com.sys.exception.NoEncontradoException;
+import com.sys.interfaces.ImagenesInterfaz;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -28,6 +31,7 @@ public class ProductosServicio implements ProductosInterfaz {
 	@Autowired ProductosRepositorio pr;
 	@Autowired SistemasRepositorio sr;
 	@Autowired ProcedimientosRepositorio proc;
+	@Autowired ImagenesInterfaz imagenes;
 	@PersistenceContext EntityManager em;
 
 	@Override
@@ -80,11 +84,12 @@ public class ProductosServicio implements ProductosInterfaz {
 		return n;
 	}
 
+	// Sin @Transactional: la imagen se borra DESPUÉS de que el borrado lógico ya se confirmó
 	@Override
-	@Transactional
 	public void eliminar(int idproducto, int idsistema) {
 		Productos p = Reglas.existe(pr.buscar(idproducto, idsistema).orElse(null), "El producto");
-		pr.delete(p); // borrado lógico: las ventas y movimientos antiguos conservan su referencia
+		pr.deleteById(idproducto); // borrado lógico: las ventas y movimientos antiguos conservan su referencia
+		imagenes.eliminar(idsistema, p.getImagenurl());
 	}
 
 	private Productos nuevo(int idsistema, Productos origen) {
@@ -112,6 +117,32 @@ public class ProductosServicio implements ProductosInterfaz {
 		d.setFechavencimiento(o.getFechavencimiento());
 		d.setLote(Reglas.opcional(o.getLote(), "El lote", 120));
 		d.setCodigoqr(Reglas.opcional(o.getCodigoqr(), "El código QR", 255)); // vacío -> null (índice único parcial)
-		d.setImagenurl(Reglas.opcional(o.getImagenurl(), "La imagen", 255));
+		// imagenurl no se toca aquí: solo cambia con cambiarImagen / quitarImagen
+	}
+
+	// Sin @Transactional a propósito: la subida a Cloudinary no debe retener una conexión de la base de datos.
+	// Cada llamada al repositorio abre y cierra su propia transacción corta.
+	@Override
+	public Productos cambiarImagen(int idproducto, int idsistema, MultipartFile imagen) {
+		Productos p = Reglas.existe(pr.buscar(idproducto, idsistema).orElse(null), "El producto");
+		String anterior = p.getImagenurl();
+
+		String nueva = imagenes.subir(idsistema, "productos", imagen);
+		try {
+			if (pr.actualizarImagen(idproducto, idsistema, nueva) == 0) throw new NoEncontradoException("El producto no existe");
+		} catch (RuntimeException e) {
+			imagenes.eliminar(idsistema, nueva); // no dejar huérfana la imagen recién subida
+			throw e;
+		}
+		imagenes.eliminar(idsistema, anterior);  // reemplazo: borra la anterior (si falla, solo se registra)
+		return pr.buscar(idproducto, idsistema).orElse(null);
+	}
+
+	@Override
+	public Productos quitarImagen(int idproducto, int idsistema) {
+		Productos p = Reglas.existe(pr.buscar(idproducto, idsistema).orElse(null), "El producto");
+		pr.actualizarImagen(idproducto, idsistema, null);
+		imagenes.eliminar(idsistema, p.getImagenurl());
+		return pr.buscar(idproducto, idsistema).orElse(null);
 	}
 }

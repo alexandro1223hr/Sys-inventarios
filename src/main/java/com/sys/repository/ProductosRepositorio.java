@@ -1,5 +1,7 @@
 package com.sys.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,4 +25,10 @@ public interface ProductosRepositorio extends CrudRepository<Productos, Integer>
 	// Alerta de reposición
 	@Query("SELECT p FROM Productos p WHERE p.sistema.idsistema = :idsistema AND p.eliminado = false AND p.stock <= p.stockminimo ORDER BY p.nombreproducto")
 	List<Productos> stockBajo(@Param("idsistema") Integer idsistema);
+
+	// Solo cambia la URL de la imagen. Devuelve 0 si el producto no existe en ese sistema
+	@Transactional
+	@Modifying
+	@Query("UPDATE Productos p SET p.imagenurl = :url WHERE p.idproducto = :idproducto AND p.sistema.idsistema = :idsistema AND p.eliminado = false")
+	int actualizarImagen(@Param("idproducto") Integer idproducto, @Param("idsistema") Integer idsistema, @Param("url") String url);
 }

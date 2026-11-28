@@ -1,5 +1,7 @@
 package com.sys.controller;
 
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import static com.sys.dto.Dtos.paginar;
 
 import java.util.List;
@@ -73,5 +75,25 @@ public class ProductosControlador {
 		acceso.exigir(u, MODULO, Accion.ELIMINAR);
 		ps.eliminar(idproducto, u.sistema());
 		return ResponseEntity.noContent().build();
+	}
+
+	// Sube y guarda en un solo paso (multipart, campo "imagen"). Reemplaza la anterior, que se borra de Cloudinary.
+	// Para un producto nuevo: primero POST /productos y luego esta llamada con su id
+	@PutMapping(value = "/{idproducto}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public ProductoDto subirImagen(@AuthenticationPrincipal UsuarioAutenticado u, @PathVariable int idproducto,
+			@RequestParam("imagen") MultipartFile imagen) {
+		acceso.exigir(u, MODULO, Accion.EDITAR);
+		return conProducto(ps.cambiarImagen(idproducto, u.sistema(), imagen));
+	}
+
+	@DeleteMapping("/{idproducto}/imagen")
+	public ProductoDto quitarImagen(@AuthenticationPrincipal UsuarioAutenticado u, @PathVariable int idproducto) {
+		acceso.exigir(u, MODULO, Accion.EDITAR);
+		return conProducto(ps.quitarImagen(idproducto, u.sistema()));
+	}
+
+	private ProductoDto conProducto(Productos p) {
+		if (p == null) throw new NoEncontradoException("El producto no existe");
+		return ProductoDto.de(p);
 	}
 }
