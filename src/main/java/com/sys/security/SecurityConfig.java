@@ -51,7 +51,8 @@ public class SecurityConfig {
 			// Sin token (o token inválido) responde 401, no 403
 			.exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 			.authorizeHttpRequests(auth -> auth
-				.requestMatchers("/auth/login", "/auth/registro").permitAll()
+				.requestMatchers("/auth/login", "/auth/registro", "/auth/google").permitAll()
+
 				.anyRequest().authenticated()
 			)
 			// El filtro se ejecuta antes que el filtro estándar de usuario/contraseña

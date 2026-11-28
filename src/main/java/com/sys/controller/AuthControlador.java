@@ -48,4 +48,10 @@ public class AuthControlador {
 				: pi.listarPorPersonal(u.idpersonal(), u.sistema()).stream().map(PermisoDto::de).toList();
 		return new YoDto(u.correo(), u.tipo(), u.idusuario(), u.idpersonal(), u.idsistema(), permisos);
 	}
+
+	// Público. El frontend envía el ID token que le dio Google
+	@PostMapping("/google")
+	public TokenResponse google(@RequestBody GoogleRequest r) {
+		return auth.loginConGoogle(r.credencial());
+	}
 }
