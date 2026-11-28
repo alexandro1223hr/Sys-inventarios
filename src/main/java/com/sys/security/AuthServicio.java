@@ -18,6 +18,14 @@ import com.sys.model.Personal;
 import com.sys.model.Sistemas;
 import com.sys.model.Usuarios;
 
+import java.io.IOException;
+import java.security.GeneralSecurityException;
+import org.springframework.beans.factory.annotation.Value;
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
+import com.google.api.client.http.javanet.NetHttpTransport;
+import com.google.api.client.json.gson.GsonFactory;
+
 import jakarta.annotation.PostConstruct;
 
 @Service
@@ -30,12 +38,18 @@ public class AuthServicio {
 	@Autowired SistemasInterfaz si;
 	@Autowired PasswordEncoder pe;
 	@Autowired JwtUtil jwt;
+	@Value("${google.client-id}") String googleClientId;
+
 
 	private String hashFalso;
+	private GoogleIdTokenVerifier verificador;
 
 	@PostConstruct
 	void iniciar() {
 		hashFalso = pe.encode("contrasena-de-relleno");
+		verificador = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance())
+				.setAudience(List.of(googleClientId))
+				.build();
 	}
 
 	/** Dueño o empleado: el correo es único entre ambos (lo garantizan los servicios), así que no hay ambigüedad. */
@@ -90,5 +104,32 @@ public class AuthServicio {
 	private boolean coincide(String plana, String hash) {
 		boolean ok = pe.matches(plana, hash != null ? hash : hashFalso);
 		return ok && hash != null;
+	}
+
+	public TokenResponse loginConGoogle(String credencial) {
+		String correo = correoVerificadoDeGoogle(credencial);
+
+		Usuarios u = ui.buscarPorCorreo(correo);
+		if (u != null) return tokenDueno(u);
+
+		Personal p = pi.buscarPorCorreo(correo);
+		if (p != null) {
+			Sistemas s = p.getSistema();
+			var ua = new UsuarioAutenticado(p.getCorreo(), "PERSONAL", null, p.getIdpersonal(), s.getIdsistema());
+			return new TokenResponse(jwt.generarToken(ua), "PERSONAL", SistemaDto.de(s));
+		}
+
+		return tokenDueno(ui.registrar(correo, null)); // cuenta nueva de Google
+	}
+
+	private String correoVerificadoDeGoogle(String credencial) {
+		try {
+			GoogleIdToken t = (credencial == null || credencial.isBlank()) ? null : verificador.verify(credencial);
+			if (t == null || !Boolean.TRUE.equals(t.getPayload().getEmailVerified()))
+				throw new BadCredentialsException("No pudimos validar tu cuenta de Google.");
+			return t.getPayload().getEmail();
+		} catch (GeneralSecurityException | IOException e) {
+			throw new BadCredentialsException("No pudimos validar tu cuenta de Google.");
+		}
 	}
 }

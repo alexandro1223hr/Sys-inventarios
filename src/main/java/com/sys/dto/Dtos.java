@@ -50,6 +50,7 @@ public final class Dtos {
 	}
 
 	// ---------- Autenticación ----------
+	public record GoogleRequest(String credencial) {}
 	public record LoginRequest(String correo, String contrasena) {}
 	public record CuentaRequest(String correo, String contrasena) {}
 	public record TokenResponse(String token, String tipo, SistemaDto sistema) {}
