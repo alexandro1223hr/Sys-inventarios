@@ -1,25 +1,33 @@
 package com.sys.service;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sys.alertas.AlertasStockServicio;
+import com.sys.alertas.StockCambiadoEvento;
 import com.sys.exception.ReglaNegocioException;
 import com.sys.interfaces.MovimientosinventarioInterfaz;
 import com.sys.model.Movimientosinventario;
 import com.sys.repository.MovimientosinventarioRepositorio;
 import com.sys.repository.ProcedimientosRepositorio;
+import com.sys.repository.ProductosRepositorio;
 
 @Service
 public class MovimientosinventarioServicio implements MovimientosinventarioInterfaz {
 
 	@Autowired MovimientosinventarioRepositorio mr;
 	@Autowired ProcedimientosRepositorio proc;
+	@Autowired ProductosRepositorio pr;
+	@Autowired ApplicationEventPublisher eventos;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -44,11 +52,14 @@ public class MovimientosinventarioServicio implements MovimientosinventarioInter
 					: "La cantidad debe ser mayor que cero");
 		}
 		String m = Reglas.texto(motivo, "El motivo", 100);
+		// Stock antes del movimiento: después se avisa por correo si llegó a su mínimo
+		Map<Integer, Integer> antes = AlertasStockServicio.aMapa(pr.stocks(idsistema, List.of(idproducto)));
 		try {
 			proc.registrarMovimiento(idsistema, idproducto, t, cantidad, m, idpersonal);
 		} catch (RuntimeException e) {
 			throw ReglaNegocioException.traducir(e); // stock insuficiente, producto inexistente...
 		}
+		eventos.publishEvent(new StockCambiadoEvento(idsistema, antes));
 	}
 
 	// La BD distingue mayúsculas ('Entrada'); aquí se acepta 'entrada', 'ENTRADA', etc.
