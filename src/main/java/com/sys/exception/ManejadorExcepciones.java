@@ -42,11 +42,11 @@ public class ManejadorExcepciones {
 		return respuesta(HttpStatus.CONFLICT, mensaje);
 	}
 
-	// La imagen excede spring.servlet.multipart.max-file-size (se rechaza antes de llegar al controlador)
+	// El archivo (imagen o Excel) excede spring.servlet.multipart.max-file-size (se rechaza antes de llegar al controlador)
 	@SuppressWarnings("deprecation")
 	@ExceptionHandler(MaxUploadSizeExceededException.class)
 	public ResponseEntity<Map<String, String>> archivoGrande(MaxUploadSizeExceededException e) {
-		return respuesta(HttpStatus.PAYLOAD_TOO_LARGE, "La imagen supera el tamaño máximo de 5 MB");
+		return respuesta(HttpStatus.PAYLOAD_TOO_LARGE, "El archivo supera el tamaño máximo de 5 MB");
 	}
 
 	// Cloudinary no respondió o rechazó la subida
