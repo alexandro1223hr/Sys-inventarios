@@ -46,7 +46,7 @@ public class ImportacionServicio implements ImportacionInterfaz {
 
 	// Reserva los ids de golpe: así se pueden insertar registro e índice en lotes sin leer ids generados
 	static final String SQL_IDS = "SELECT nextval(pg_get_serial_sequence('registros', 'idregistro')) FROM generate_series(1, ?)";
-	static final String SQL_REGISTRO = "INSERT INTO registros (idregistro, idsistema, idmodulo, datos) OVERRIDING SYSTEM VALUE VALUES (?, ?, ?, CAST(? AS jsonb))";
+	static final String SQL_REGISTRO = "INSERT INTO registros (idregistro, idsistema, idmodulo, datos, eliminado, fechacreacion, fechaactualizacion) OVERRIDING SYSTEM VALUE VALUES (?, ?, ?, CAST(? AS jsonb), false, now(), now())";;
 	static final String SQL_INDICE = "INSERT INTO registrosindice (idregistro, idcampo, idmodulo, valortexto, valornumero, valorfecha) VALUES (?, ?, ?, ?, ?, ?)";
 	static final String SQL_BLOQUEO = "SELECT idmodulo FROM modulos WHERE idmodulo = ? AND idsistema = ? FOR UPDATE";
 
